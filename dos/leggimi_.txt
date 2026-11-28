@@ -1,0 +1,134 @@
+WINUSB 1.2 - versione per 486 e USB 1.1 (18 novembre 2026)
+================================================================
+
+Questa e' la versione di WINUSB 1.2 modificata per il tuo sistema:
+
+    486, chipset UMC 8886, 32 MB di RAM
+    scheda USB PCI VIA VT6212
+    Windows 95 OSR2.5
+
+Cosa e' stato cambiato
+----------------------
+
+1. Compatibilita' Pentium rimossa.
+
+   La versione originale richiedeva un Pentium con "time stamp counter" (TSC) e
+   si fermava con:
+
+       WINUSB.SYS: CPU without CPUID / time stamp counter (Pentium or later required)
+
+   Ora il driver usa SEMPRE il timer 8254 (canale 0, 1.193182 MHz), sia nel
+   driver DOS (WINUSB.SYS / WINUCORE.BIN) sia nei VxD (WINUSB.VXD per Windows
+   95/98/ME, WINUSB.386 per Windows 3.x). Il codice TSC e la calibrazione sono
+   stati tolti: nei binari non c'e' nessuna istruzione RDTSC e sul 486 non serve
+   CPUID. Il messaggio all'avvio e':
+
+       dos: 486 clock, 8254 timer
+
+2. Solo USB 1.1.
+
+   Sono compilati soltanto i controller UHCI e OHCI (USB 1.1). EHCI (USB 2.0),
+   xHCI (USB 3.x), USB4 / Thunderbolt, il PCI hot plug e il driver NVMe NON
+   fanno parte di questa build.
+
+   La VIA VT6212 viene usata tramite il suo companion UHCI, a 12 Mbit/s al
+   massimo. Le periferiche USB 2.0 high-speed ripiegano sulla velocita' full
+   speed (se la supportano); le periferiche USB 1.1 (tastiera, mouse, chiavette,
+   lettori, stampanti, audio) funzionano normalmente.
+
+   Il banner del driver DOS ora dice:
+
+       WINUSB 1.2 - USB 1.1 (UHCI/OHCI), touchpad - DOS, Windows ...
+
+3. Le opzioni /NOEHCI, /NOXHCI, /NOROUTE, /NOTB, /NOTBPCIE, /NOTBUSB, /PCIHP e
+   /NVME vengono ancora accettate ma non hanno effetto (non c'e' nulla da
+   disattivare).
+
+Installazione su Windows 95 OSR2.5
+----------------------------------
+
+Non serve nessuna riga in CONFIG.SYS: su Windows 9x WINUSB e' un driver Plug and
+Play. La cartella da usare e' WIN9X.
+
+  1. Copia la cartella WIN9X sul disco fisso, per esempio in C:\WIN9X
+     (oppure usa l'intero pacchetto: servono solo i file di WIN9X).
+
+  2. Pannello di controllo -> Sistema -> Gestione periferiche.
+     Alla voce "Universal Serial Bus controllers" (oppure "PCI Universal Serial
+     Bus" sotto "Altri dispositivi") seleziona il controller VIA VT6212.
+
+  3. Windows 95: premi Rimuovi, poi Aggiorna (Refresh). Compare "Nuovo hardware
+     trovato": scegli il driver predefinito di Windows (WINDRV, preso dal
+     database INF).
+     Se preferisci: Proprieta' -> Driver -> Aggiorna driver -> Have Disk (Disco
+     fornito dal produttore) -> C:\WIN9X.
+
+  4. Riavvia se Windows lo chiede. All'avvio WINUSB.VXD parte, prende i
+     controller UHCI/OHCI e crea le periferiche USB (tastiera, mouse, eventuale
+     chiavetta, hub...). Le classi che Windows 95 non ha vengono installate
+     dagli INF.
+
+Windows 95 mostra anche la funzione EHCI (USB 2.0) della VT6212: l'INF la
+associa a WINUSB, ma il driver non la avvia, quindi non compare il punto
+esclamativo giallo. Le porte USB 1.1 sono gestite dal companion UHCI.
+
+Se il controller non compare fra le periferiche: Gestione periferiche ->
+Aggiorna, oppure riavvia con la scheda PCI inserita; Windows 95 la rileva come
+"PCI Universal Serial Bus".
+
+Note per l'hardware
+-------------------
+
+  * Lo slot PCI deve essere a 5 V (o universale). Una scheda USB solo a 3.3 V
+    non funziona in uno slot 486.
+
+  * Il UMC 8886 usa il "PCI configuration mechanism #1", lo stesso che usa il
+    driver: non serve nessuna patch al chipset.
+
+  * Il VIA VT6212 e' un EHCI USB 2.0 con companion UHCI. In questa build l'EHCI
+    non viene toccato: tastiera, mouse e periferiche USB 1.1 passano dall'UHCI.
+    Non serve piu' /NOEHCI.
+
+  * Il polling e' sempre presente (timer del VxD ogni 16 ms e attese sincrone).
+    L'interrupt PCI viene usato solo se la linea e' level triggered, libera e
+    non condivisa; altrimenti il driver passa da solo al polling. /POLL forza
+    il polling.
+
+Opzioni (registro o INF)
+------------------------
+
+Le opzioni si passano al driver come valore "Options" della chiave del
+controller (le imposta l'INF) oppure con /O /... nel driver DOS.
+
+  /POLL     niente interrupt, solo polling (utile se l'IRQ da' problemi)
+  /D        log del driver sulla porta 0E9h e su COM1
+  /S        log anche sullo schermo (per diagnosi senza porta seriale)
+
+Diagnosi
+--------
+
+  * USBTREE.EXE (in WIN9X): albero USB, descrittori, dischi, pulsante "Log"
+    con il registro del driver.
+  * Con /D il VxD scrive il log sulla porta 0E9h e su COM1, se c'e'.
+  * In DOS puro: WININFO.EXE mostra lo stato del driver
+    (WININFO /B riguarda il Thunderbolt, che in questa build non c'e').
+
+File
+----
+
+  DOS\    driver DOS e installer (WINUSB.SYS, WINUCORE.BIN, INSTUSB.EXE,
+          UNINUSB.EXE, WININFO.EXE, manuale)
+  WIN3X\  Windows 3.0 / 3.1 / WfW 3.11 (WINUSB.386, WINMOUSE.DRV, ...)
+  WIN9X\  Windows 95 / 98 / ME: questa e' la cartella da dare a "Have Disk"
+
+MANUAL.TXT (in DOS\) e WINUSB.TXT (in WIN9X\) contengono il manuale completo;
+la sezione "Real hardware notes" spiega le note su 486, UMC e VT6212.
+
+winusb-486.patch contiene tutte le modifiche ai sorgenti rispetto alla versione
+originale 1.2: si applica con "git apply" nella radice del repository.
+
+Nota: il pacchetto e' stato compilato con Open Watcom v2 ma non e' stato
+provato su hardware reale (non c'e' un PC con Windows 95 a disposizione).
+Il primo avvio va fatto con calma, tenendo pronto il floppy di ripristino di
+Windows 95. Se qualcosa va storto, disinstalla con UNINUSB o ripristina i file
+*.WNU salvati dall'installer.
